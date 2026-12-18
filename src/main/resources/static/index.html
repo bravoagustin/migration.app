@@ -3,33 +3,90 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice Reconciliation Engine — Dashboard</title>
+    <title>Invoice Reconciliation Engine — Demo & Dashboard</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <header class="topbar">
     <div class="brand">
-        <span class="brand-dot"></span>
+        <div class="brand-logo" aria-hidden="true">IR</div>
         <div>
-            <h1>Invoice Reconciliation Engine</h1>
-            <p class="subtitle">Motor de Ingesta, Cuarentena y Conciliación Set-Based</p>
+            <div class="brand-title-row">
+                <h1>Invoice Reconciliation Engine</h1>
+                <span class="tech-tag">Java 21 · Spring Batch 5 · PostgreSQL 16</span>
+            </div>
+            <p class="subtitle">Motor de Ingesta Masiva, Cuarentena Resiliente (REQUIRES_NEW) y Conciliación Set-Based</p>
         </div>
     </div>
     <nav class="topbar-actions">
-        <a href="/swagger-ui.html" target="_blank" rel="noopener" class="btn btn-secondary">Swagger UI</a>
-        <button id="refreshAllBtn" class="btn btn-secondary" type="button">Actualizar</button>
+        <a href="/samples/sample_invoices.csv" download class="btn btn-ghost">Descargar CSV Ejemplo</a>
+        <a href="/swagger-ui.html" target="_blank" rel="noopener" class="btn btn-secondary">Swagger / OpenAPI ↗</a>
+        <button id="refreshAllBtn" class="btn btn-secondary" type="button">↻ Actualizar</button>
     </nav>
 </header>
 
+<!-- Guided Stepper Banner for Recruiters / Reviewers -->
+<section class="stepper-bar" aria-label="Flujo de prueba rápida">
+    <div class="stepper-inner">
+        <div class="step-pill active" id="step-1">
+            <span class="step-num">1</span>
+            <span>Subir CSV o usar <strong>Demo 1-Clic</strong></span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-pill" id="step-2">
+            <span class="step-num">2</span>
+            <span>Spring Batch valida CUIT y concilia</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-pill" id="step-3">
+            <span class="step-num">3</span>
+            <span>Inspeccionar resultados por estado</span>
+        </div>
+        <span class="step-arrow">→</span>
+        <div class="step-pill" id="step-4">
+            <span class="step-num">4</span>
+            <span>Corregir Cuarentena & Reprocesar</span>
+        </div>
+    </div>
+</section>
+
 <main class="layout">
-    <!-- Left column: Upload & Batch List -->
+    <!-- Left column: Quick Demo, Upload & Batch History -->
     <aside class="sidebar">
+        <section class="card card-highlight">
+            <div class="card-header">
+                <h2>⚡ Prueba Rápida (1 Clic)</h2>
+                <span class="pill pill-primary">Recruiters</span>
+            </div>
+            <p class="help-text">
+                Ejecuta una corrida real contra las <strong>16 facturas internas semilla</strong> de noviembre 2026 con casos
+                <code>MATCHED</code>, discrepancias y un error en cuarentena listo para corregir.
+            </p>
+            <div class="stack-sm">
+                <button id="runDemoBtn" type="button" class="btn btn-primary btn-lg">
+                    ▶ Ejecutar Lote Demo
+                </button>
+                <div class="row-2">
+                    <button id="runFreshDemoBtn" type="button" class="btn btn-secondary btn-sm"
+                            title="Genera un CSV con un número de comprobante único para probar otra corrida limpia">
+                        + Nuevo Lote Único
+                    </button>
+                    <button id="testDuplicateBtn" type="button" class="btn btn-secondary btn-sm"
+                            title="Reenvía el CSV demo para demostrar idempotencia SHA-256 (409 Conflict)">
+                        Probar 409 Duplicado
+                    </button>
+                </div>
+            </div>
+            <div id="demoFeedback" class="alert hidden"></div>
+        </section>
+
         <section class="card">
-            <h2>Subir Lote CSV</h2>
+            <h2>Subir CSV Personalizado</h2>
             <form id="uploadForm" class="stack">
-                <label class="dropzone" for="csvFile">
+                <label class="dropzone" id="dropzone" for="csvFile">
                     <input id="csvFile" name="file" type="file" accept=".csv" required>
-                    <span id="fileLabel">Seleccionar archivo <strong>.csv</strong></span>
+                    <div class="dropzone-icon">📄</div>
+                    <span id="fileLabel">Arrastra un <strong>.csv</strong> o haz clic para elegir</span>
                 </label>
                 <div class="row-2">
                     <div class="field">
@@ -41,14 +98,14 @@
                         <input id="periodTo" name="periodTo" type="date" value="2026-11-30" required>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary" id="uploadBtn">Ingestar y Conciliar</button>
+                <button type="submit" class="btn btn-secondary" id="uploadBtn">Subir y Conciliar CSV</button>
             </form>
             <div id="uploadFeedback" class="alert hidden"></div>
         </section>
 
         <section class="card">
             <div class="card-header">
-                <h2>Lotes Recientes</h2>
+                <h2>Historial de Lotes</h2>
                 <span id="batchCountBadge" class="pill pill-muted">0</span>
             </div>
             <div id="batchList" class="batch-list">
@@ -60,33 +117,39 @@
     <!-- Right column: Selected Batch Details, Reconciliations & Quarantine -->
     <section class="content">
         <div id="emptyState" class="card empty-state">
-            <h2>Selecciona o sube un lote CSV</h2>
-            <p class="muted">
-                Puedes probar con <code>samples/sample_invoices.csv</code> y período
-                <code>2026-11-01</code> a <code>2026-11-30</code> (datos semilla en PostgreSQL).
+            <div class="empty-icon">📊</div>
+            <h2>Listo para probar el motor de conciliación</h2>
+            <p class="muted max-w">
+                Haz clic en <strong>▶ Ejecutar Lote Demo</strong> a la izquierda para subir automáticamente un CSV de ejemplo,
+                ejecutar los steps de Spring Batch y visualizar resultados y cuarentena en segundos.
             </p>
+            <button id="emptyDemoBtn" type="button" class="btn btn-primary btn-lg">
+                ▶ Ejecutar Lote Demo Ahora
+            </button>
         </div>
 
         <div id="batchDetailsContainer" class="hidden stack">
             <section class="card">
                 <div class="batch-header">
                     <div>
-                        <h2 id="detailFilename">-</h2>
+                        <div class="batch-title-row">
+                            <h2 id="detailFilename">-</h2>
+                            <span id="detailStatusBadge" class="badge">-</span>
+                        </div>
                         <p class="muted mono" id="detailBatchId">-</p>
                     </div>
                     <div class="batch-header-right">
-                        <span id="detailPeriod" class="muted"></span>
-                        <span id="detailStatusBadge" class="badge">-</span>
+                        <span id="detailPeriod" class="pill pill-muted"></span>
                     </div>
                 </div>
 
                 <div class="kpi-grid">
                     <div class="kpi">
-                        <span class="kpi-label">Total</span>
+                        <span class="kpi-label">Total Procesadas</span>
                         <strong class="kpi-value" id="kpiTotal">0</strong>
                     </div>
                     <div class="kpi">
-                        <span class="kpi-label">Válidas</span>
+                        <span class="kpi-label">Válidas (Ingested)</span>
                         <strong class="kpi-value" id="kpiValid">0</strong>
                     </div>
                     <div class="kpi kpi-success">
@@ -104,38 +167,54 @@
                 </div>
             </section>
 
+            <!-- Action Callout when quarantine needs attention -->
+            <div id="quarantineCallout" class="callout hidden">
+                <div>
+                    <strong id="calloutTitle">Hay registros en cuarentena esperando revisión</strong>
+                    <p id="calloutDesc" class="muted"></p>
+                </div>
+                <button id="goToQuarantineBtn" type="button" class="btn btn-warning">
+                    Ir a Cuarentena →
+                </button>
+            </div>
+
             <section class="card">
                 <div class="tabs">
-                    <button type="button" class="tab active" data-tab="reconciliations">Conciliaciones</button>
+                    <button type="button" class="tab active" data-tab="reconciliations">
+                        Resultados de Conciliación
+                    </button>
                     <button type="button" class="tab" data-tab="quarantine">
-                        Cuarentena <span id="quarantineTabBadge" class="pill pill-muted">0</span>
+                        Cuarentena & Reprocesamiento
+                        <span id="quarantineTabBadge" class="pill pill-danger hidden">0</span>
                     </button>
                 </div>
 
                 <!-- Reconciliations Tab -->
                 <div id="tab-reconciliations" class="tab-panel">
+                    <div class="chip-bar" id="recChips">
+                        <button type="button" class="chip active" data-status="">Todos</button>
+                        <button type="button" class="chip chip-success" data-status="MATCHED">✓ Matched</button>
+                        <button type="button" class="chip chip-warning" data-status="AMOUNT_MISMATCH">≠ Dif. Monto</button>
+                        <button type="button" class="chip chip-warning" data-status="CURRENCY_MISMATCH">¤ Dif. Moneda</button>
+                        <button type="button" class="chip chip-danger" data-status="MISSING_IN_INTERNAL">+ Falta en Interna</button>
+                        <button type="button" class="chip chip-danger" data-status="MISSING_IN_EXTERNAL">− Falta en CSV</button>
+                    </div>
+
                     <div class="toolbar">
-                        <select id="recStatusFilter">
-                            <option value="">Todos los estados</option>
-                            <option value="MATCHED">MATCHED</option>
-                            <option value="AMOUNT_MISMATCH">AMOUNT_MISMATCH</option>
-                            <option value="CURRENCY_MISMATCH">CURRENCY_MISMATCH</option>
-                            <option value="MISSING_IN_INTERNAL">MISSING_IN_INTERNAL</option>
-                            <option value="MISSING_IN_EXTERNAL">MISSING_IN_EXTERNAL</option>
-                        </select>
-                        <input id="recCuitFilter" type="text" placeholder="Filtrar por CUIT emisor...">
-                        <button id="recFilterBtn" type="button" class="btn btn-secondary">Filtrar</button>
+                        <input id="recCuitFilter" type="text" placeholder="Buscar por CUIT emisor (ej: 30500010912)...">
+                        <button id="recFilterBtn" type="button" class="btn btn-secondary">Buscar</button>
+                        <button id="recClearBtn" type="button" class="btn btn-ghost">Limpiar</button>
                     </div>
 
                     <div class="table-wrap">
                         <table>
                             <thead>
                             <tr>
-                                <th>CUIT</th>
+                                <th>CUIT Emisor</th>
                                 <th>Comprobante</th>
                                 <th>Estado</th>
-                                <th>Interno</th>
-                                <th>Externo</th>
+                                <th>Monto Interno</th>
+                                <th>Monto Externo (CSV)</th>
                                 <th>Diferencia</th>
                             </tr>
                             </thead>
@@ -144,26 +223,23 @@
                     </div>
 
                     <div class="pagination">
-                        <button id="recPrevBtn" type="button" class="btn btn-secondary">Anterior</button>
+                        <button id="recPrevBtn" type="button" class="btn btn-secondary btn-sm">← Anterior</button>
                         <span id="recPageInfo" class="muted">-</span>
-                        <button id="recNextBtn" type="button" class="btn btn-secondary">Siguiente</button>
+                        <button id="recNextBtn" type="button" class="btn btn-secondary btn-sm">Siguiente →</button>
                     </div>
                 </div>
 
                 <!-- Quarantine Tab -->
                 <div id="tab-quarantine" class="tab-panel hidden">
                     <div class="toolbar toolbar-between">
-                        <div class="toolbar-left">
-                            <select id="quarStatusFilter">
-                                <option value="">Todos los estados</option>
-                                <option value="PENDING">PENDING</option>
-                                <option value="FIXED">FIXED</option>
-                                <option value="REPROCESSED">REPROCESSED</option>
-                            </select>
-                            <button id="quarFilterBtn" type="button" class="btn btn-secondary">Filtrar</button>
+                        <div class="chip-bar" id="quarChips">
+                            <button type="button" class="chip active" data-status="">Todos</button>
+                            <button type="button" class="chip chip-danger" data-status="PENDING">Pendientes (PENDING)</button>
+                            <button type="button" class="chip chip-warning" data-status="FIXED">Corregidos (FIXED)</button>
+                            <button type="button" class="chip chip-success" data-status="REPROCESSED">Reprocesados</button>
                         </div>
                         <button id="reprocessBtn" type="button" class="btn btn-primary" disabled>
-                            Reprocesar FIXED
+                            ↻ Reprocesar Registros FIXED
                         </button>
                     </div>
 
@@ -175,8 +251,8 @@
                             <tr>
                                 <th>Línea</th>
                                 <th>Estado</th>
-                                <th>Error</th>
-                                <th>Registro Crudo / Payload</th>
+                                <th>Motivo del Rechazo</th>
+                                <th>Registro Crudo / Payload Corregido</th>
                                 <th>Acción</th>
                             </tr>
                             </thead>
@@ -185,9 +261,9 @@
                     </div>
 
                     <div class="pagination">
-                        <button id="quarPrevBtn" type="button" class="btn btn-secondary">Anterior</button>
+                        <button id="quarPrevBtn" type="button" class="btn btn-secondary btn-sm">← Anterior</button>
                         <span id="quarPageInfo" class="muted">-</span>
-                        <button id="quarNextBtn" type="button" class="btn btn-secondary">Siguiente</button>
+                        <button id="quarNextBtn" type="button" class="btn btn-secondary btn-sm">Siguiente →</button>
                     </div>
                 </div>
             </section>
@@ -195,18 +271,35 @@
     </section>
 </main>
 
+<!-- Toast Container -->
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
 <!-- Fix Quarantine Modal -->
 <div id="fixModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
         <div class="card-header">
             <h3>Corregir Registro en Cuarentena #<span id="fixRecordIdLabel"></span></h3>
-            <button id="closeFixModal" type="button" class="btn btn-secondary">Cerrar</button>
+            <button id="closeFixModal" type="button" class="btn btn-ghost btn-sm">✕ Cerrar</button>
         </div>
+
+        <div class="modal-error-banner">
+            <strong id="fixErrorCodeBadge">-</strong>
+            <span id="fixErrorMessageText">-</span>
+        </div>
+
         <p class="muted mono" id="fixRawPreview"></p>
+
+        <div class="autofix-bar">
+            <span class="help-text">¿Quieres probar rápido sin calcular un CUIT válido?</span>
+            <button id="autoFixBtn" type="button" class="btn btn-secondary btn-sm">
+                ✨ Sugerir Corrección Válida
+            </button>
+        </div>
+
         <form id="fixForm" class="stack">
             <div class="row-2">
                 <div class="field">
-                    <label for="fixCuit">CUIT Emisor (11 dígitos)</label>
+                    <label for="fixCuit">CUIT Emisor (Módulo 11)</label>
                     <input id="fixCuit" required placeholder="30500010912">
                 </div>
                 <div class="field">
@@ -249,6 +342,7 @@
             </div>
             <div id="fixError" class="alert alert-error hidden"></div>
             <div class="modal-actions">
+                <button type="button" id="cancelFixModal" class="btn btn-ghost">Cancelar</button>
                 <button type="submit" class="btn btn-primary">Guardar como FIXED</button>
             </div>
         </form>

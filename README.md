@@ -84,23 +84,19 @@ Una vez levantado el servidor en `http://localhost:8080`:
 
 ## Guía Paso a Paso para Probar el Funcionamiento
 
-### Prueba visual desde el Dashboard (`http://localhost:8080/`)
+### Prueba visual en 1 clic desde el Dashboard (`http://localhost:8080/`)
+Pensado para que cualquier recruiter o revisor pueda evaluar todo el ciclo en menos de 1 minuto sin preparar archivos ni calcular CUITs manualmente:
 1. Abre `http://localhost:8080/` en tu navegador.
-2. En el panel **Subir Lote CSV**, selecciona el archivo de prueba [samples/sample_invoices.csv](samples/sample_invoices.csv).
-3. Deja el período preconfigurado **`2026-11-01`** a **`2026-11-30`** (coincide con las 16 facturas internas semilla de `V2`).
-4. Haz clic en **Ingestar y Conciliar**. El lote pasará por `QUEUED` -> `COMPLETED_WITH_ERRORS`.
-5. Verifica en las tarjetas y en la pestaña **Conciliaciones**:
-   - `3` facturas `MATCHED` (`10001`, `10002`, `101`)
-   - `1` `AMOUNT_MISMATCH` (`20001`, diferencia `+8.000,00`)
-   - `1` `CURRENCY_MISMATCH` (`30001`, `USD` vs `ARS`)
-   - `1` `MISSING_IN_INTERNAL` (`99999`)
-   - Las facturas semilla no incluidas en el CSV aparecen como `MISSING_IN_EXTERNAL`
-6. Cambia a la pestaña **Cuarentena**:
-   - Verás 1 registro en estado `PENDING` con error `INVALID_CUIT` (`30-50001091-9`, línea 8).
-   - Haz clic en **Corregir**, cambia el CUIT a **`30500010912`** (CUIT válido de Proveedor Alfa S.A.) y presiona **Guardar como FIXED**.
-   - Haz clic en **Reprocesar FIXED**.
-   - El lote pasará a `COMPLETED`, `Cuarentena Activa` bajará a `0`, el registro quedará en estado `REPROCESSED` y la factura `88888` se agregará a `Conciliaciones` sin duplicar filas.
-7. **Prueba de idempotencia:** intenta subir nuevamente el mismo `samples/sample_invoices.csv`. La UI mostrará el error `409 Conflict` con un botón **Ver lote** apuntando al `batchId` original.
+2. En el panel **⚡ Prueba Rápida (1 Clic)**, haz clic en **▶ Ejecutar Lote Demo** (carga automáticamente `sample_invoices.csv` para el período `2026-11-01`..`2026-11-30` contra las 16 facturas semilla de `V2`).
+3. El stepper superior y las tarjetas KPI se actualizan automáticamente hasta `COMPLETED_WITH_ERRORS`:
+   - Usa los **chips de filtro** en **Resultados de Conciliación** para inspeccionar `MATCHED`, `AMOUNT_MISMATCH`, `CURRENCY_MISMATCH`, `MISSING_IN_INTERNAL` y `MISSING_IN_EXTERNAL`.
+4. Haz clic en el banner de alerta **Ir a Cuarentena →** (o en la pestaña **Cuarentena & Reprocesamiento**):
+   - Verás 1 registro `PENDING` (`INVALID_CUIT`).
+   - Presiona **Corregir**, haz clic en **✨ Sugerir Corrección Válida** (calcula automáticamente el dígito verificador módulo 11 válido `30500010912`) y luego **Guardar como FIXED**.
+   - Haz clic en **↻ Reprocesar Registros FIXED**: el lote pasa a `COMPLETED`, `Cuarentena Activa` baja a `0` y el comprobante aparece conciliado sin duplicar filas.
+5. **Probar idempotencia y nuevas corridas:**
+   - **Probar 409 Duplicado:** reenvía el mismo archivo para ver la respuesta RFC 7807 `409 Conflict` con acceso directo al lote original.
+   - **+ Nuevo Lote Único:** genera un CSV con un comprobante distinto al instante para ejecutar nuevas corridas limpias.
 
 ### Prueba por línea de comandos (`curl`)
 
