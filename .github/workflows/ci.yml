@@ -21,8 +21,6 @@ jobs:
           cache: 'maven'
 
       - name: Run unit and Testcontainers integration tests
-        env:
-          DOCKER_API_VERSION: '1.44'
         run: |
           docker version
           ./mvnw verify
