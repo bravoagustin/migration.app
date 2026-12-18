@@ -196,4 +196,19 @@ class BatchControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Quarantine State Conflict"));
     }
+
+    @Test
+    void listBatchesReturnsPagedBatches() throws Exception {
+        UUID batchId = UUID.randomUUID();
+        BatchDetailResponse detail = new BatchDetailResponse(
+                batchId, 1L, "sample.csv", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30),
+                "COMPLETED", 4, 4, 0, 3, 1, null, Instant.now(), Instant.now(), Instant.now()
+        );
+        when(batchQueryService.listBatches(any())).thenReturn(new PageImpl<>(List.of(detail), PageRequest.of(0, 15), 1));
+
+        mockMvc.perform(get("/api/v1/batches"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].batchId").value(batchId.toString()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
 }

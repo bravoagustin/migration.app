@@ -30,6 +30,10 @@ public class BatchQueryService {
         this.quarantineRecordRepository = quarantineRecordRepository;
     }
 
+    public Page<BatchDetailResponse> listBatches(Pageable pageable) {
+        return batchRunRepository.findAll(pageable).map(BatchDetailResponse::from);
+    }
+
     public BatchDetailResponse getBatch(UUID batchId) {
         BatchRun batchRun = batchRunRepository.findById(batchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Batch not found: " + batchId));

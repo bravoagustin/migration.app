@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
@@ -51,6 +52,14 @@ public class BatchController {
         BatchResponse response = batchIngestionService.ingest(file, periodFrom, periodTo);
         URI location = URI.create("/api/v1/batches/" + response.batchId());
         return ResponseEntity.accepted().location(location).body(response);
+    }
+
+    @GetMapping
+    @Operation(summary = "Listar lotes ordenados por fecha de creación")
+    public Page<BatchDetailResponse> listBatches(
+            @PageableDefault(size = 15, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return batchQueryService.listBatches(pageable);
     }
 
     @GetMapping("/{batchId}")
