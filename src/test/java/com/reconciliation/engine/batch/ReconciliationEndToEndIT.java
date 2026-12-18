@@ -21,6 +21,7 @@ import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.test.JobLauncherTestUtils;
 import org.springframework.batch.test.context.SpringBatchTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +53,10 @@ class ReconciliationEndToEndIT {
     private Job invoiceReconciliationJob;
 
     @Autowired
+    @Qualifier("jobLauncher")
+    private JobLauncher syncJobLauncher;
+
+    @Autowired
     private BatchRunRepository batchRunRepository;
 
     @Autowired
@@ -66,6 +71,7 @@ class ReconciliationEndToEndIT {
     @BeforeEach
     void cleanDb() {
         jobLauncherTestUtils.setJob(invoiceReconciliationJob);
+        jobLauncherTestUtils.setJobLauncher(syncJobLauncher);
         jdbcTemplate.execute("TRUNCATE TABLE reconciliation_results, quarantine_records, ingested_invoices, batch_runs CASCADE");
     }
 
