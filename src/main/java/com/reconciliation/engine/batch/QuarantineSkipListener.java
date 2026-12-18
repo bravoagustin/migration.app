@@ -1,7 +1,9 @@
 package com.reconciliation.engine.batch;
 
 import com.reconciliation.engine.domain.InvoiceValidationException;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.batch.core.SkipListener;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.item.file.FlatFileParseException;
@@ -15,6 +17,7 @@ public class QuarantineSkipListener implements SkipListener<CsvInvoiceItem, Inge
 
     private final QuarantineService quarantineService;
     private final UUID batchId;
+    private final Set<String> recordedKeys = ConcurrentHashMap.newKeySet();
 
     public QuarantineSkipListener(
             QuarantineService quarantineService,
@@ -27,21 +30,9 @@ public class QuarantineSkipListener implements SkipListener<CsvInvoiceItem, Inge
     @Override
     public void onSkipInRead(Throwable t) {
         if (t instanceof FlatFileParseException parseEx) {
-            quarantineService.saveQuarantineRecord(
-                    batchId,
-                    (long) parseEx.getLineNumber(),
-                    parseEx.getInput(),
-                    "PARSE_ERROR",
-                    parseEx.getMessage()
-            );
+            saveOnce((long) parseEx.getLineNumber(), parseEx.getInput(), "PARSE_ERROR", parseEx.getMessage());
         } else {
-            quarantineService.saveQuarantineRecord(
-                    batchId,
-                    null,
-                    "",
-                    "READ_ERROR",
-                    t.getMessage()
-            );
+            quarantineService.saveQuarantineRecord(batchId, null, "", "READ_ERROR", t.getMessage());
         }
     }
 
@@ -50,13 +41,7 @@ public class QuarantineSkipListener implements SkipListener<CsvInvoiceItem, Inge
         String errorCode = t instanceof InvoiceValidationException valEx
                 ? valEx.getErrorCode()
                 : "VALIDATION_ERROR";
-        quarantineService.saveQuarantineRecord(
-                batchId,
-                item.lineNumber(),
-                item.rawLine(),
-                errorCode,
-                t.getMessage()
-        );
+        saveOnce(item.lineNumber(), item.rawLine(), errorCode, t.getMessage());
     }
 
     @Override
@@ -68,12 +53,13 @@ public class QuarantineSkipListener implements SkipListener<CsvInvoiceItem, Inge
                 ? "Duplicate invoice in batch: " + item.cuitEmisor() + "-" + item.tipoComprobante()
                         + "-" + item.puntoVenta() + "-" + item.numeroComprobante()
                 : t.getMessage();
-        quarantineService.saveQuarantineRecord(
-                batchId,
-                item.lineNumber(),
-                item.rawPayload(),
-                errorCode,
-                message
-        );
+        saveOnce(item.lineNumber(), item.rawPayload(), errorCode, message);
+    }
+
+    private void saveOnce(Long lineNumber, String rawRecord, String errorCode, String errorMessage) {
+        if (lineNumber != null && !recordedKeys.add(lineNumber + ":" + errorCode)) {
+            return;
+        }
+        quarantineService.saveQuarantineRecord(batchId, lineNumber, rawRecord, errorCode, errorMessage);
     }
 }

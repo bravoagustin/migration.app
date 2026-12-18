@@ -33,6 +33,8 @@ public class QuarantineService {
                     error_message,
                     status
                 ) VALUES (?, ?, ?, ?, ?, 'PENDING')
+                ON CONFLICT (batch_id, line_number, error_code) WHERE line_number IS NOT NULL
+                DO NOTHING
                 """,
                 batchId,
                 lineNumber,
